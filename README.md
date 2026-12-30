@@ -65,6 +65,8 @@ To remove only this entry, run `node register.mjs uninstall free`. For a standal
 
 ### Windows standalone executable
 
+The [ACP Registry submission](https://github.com/agentclientprotocol/registry/pull/942) tracks the Windows x64 OpenRouter agent. You can install it directly from GitHub while the submission is under review.
+
 Download the unsigned [Windows x64 ZIP](https://github.com/jgt87/T3-ACP/releases/latest/download/t3-openrouter-windows-x64.zip). Compare its SHA-256 with [SHA256SUMS.txt](https://github.com/jgt87/T3-ACP/releases/latest/download/SHA256SUMS.txt) before extracting it.
 
 ```powershell

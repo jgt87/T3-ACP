@@ -6,7 +6,7 @@ const hour = 60 * 60 * 1000;
 const cacheFile = path.join(
   process.env.LOCALAPPDATA || os.homedir(),
   "T3-ACP",
-  "models-v2.json",
+  "models-v3.json",
 );
 const aliases = new Map(
   Object.entries({
@@ -122,7 +122,7 @@ export function makeCatalog(file = cacheFile, request = fetch, now = Date.now) {
     }
     try {
       const res = await request(
-        "https://openrouter.ai/api/v1/models?supported_parameters=tools",
+        "https://openrouter.ai/api/v1/models?supported_parameters=tools&sort=top-weekly",
         { signal: AbortSignal.timeout(4500) },
       );
       if (!res.ok) throw Error("Catalog unavailable");

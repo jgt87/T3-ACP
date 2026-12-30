@@ -42,6 +42,11 @@ const client = new acp.ClientSideConnection(
       return { outcome: { outcome: "cancelled" } };
     },
     async sessionUpdate({ update }) {
+      if (
+        update.sessionUpdate === "agent_thought_chunk" &&
+        update.content.text?.startsWith("Auto selected ")
+      )
+        console.log(update.content.text.trim());
       if (update.sessionUpdate === "agent_message_chunk")
         output += update.content.text;
     },
@@ -76,6 +81,8 @@ try {
   );
   if (!vibe) {
     if (!model?.options.length) throw Error("Missing catalog");
+    if (model.options.some((m) => m.value === "t3-auto:free") !== free)
+      throw Error("Unexpected Auto mode availability");
     if (free && model.options.some((m) => !m.value.endsWith(":free")))
       throw Error("Nonfree option leaked");
     const value = process.env.SMOKE_MODEL ?? model.currentValue;

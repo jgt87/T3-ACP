@@ -241,3 +241,97 @@ test("HTTP MCP forwards client headers and discovers tools", async (t) => {
   ]);
   assert.equal(s.external.size, 1);
 });
+
+import { rank, route } from "./auto.mjs";
+const autoModel = (id, capabilities = []) => ({
+  id: id + ":free",
+  capabilities,
+  pricing: { prompt: "0", completion: "0" },
+});
+test("Auto ranks uptime then weekly order, excludes paid, offline and incompatible models", async () => {
+  const a = autoModel("a"),
+    b = autoModel("b", ["image", "reasoning"]),
+    c = autoModel("c", ["image"]);
+  const list = [
+    a,
+    b,
+    c,
+    autoModel("offline"),
+    { ...a, id: "paid" },
+    autoModel("unknown"),
+  ];
+  const lookup = async (id) =>
+    ({ "a:free": 90, "b:free": 100, "c:free": 100, "offline:free": -1 })[id] ??
+    null;
+  assert.deepEqual(await rank(list, [], "auto", undefined, lookup), [
+    b,
+    c,
+    a,
+    list.at(-1),
+  ]);
+  assert.deepEqual(
+    await rank(
+      list,
+      [{ content: [{ type: "image_url" }] }],
+      "high",
+      undefined,
+      lookup,
+    ),
+    [b],
+  );
+});
+test("Auto skips rate-limited candidates and never retries a partially streamed answer", async () => {
+  const signal = new AbortController().signal;
+  const candidates = ["first", "second", "third", "fourth"].map((id) =>
+    autoModel(id),
+  );
+  const tried = [],
+    chosen = [];
+  const start = async (m) => {
+    tried.push(m.id);
+    if (tried.length === 1) throw { status: 429 };
+    return [{ text: "ok" }];
+  };
+  const consume = async (stream) => {
+    for await (const part of stream) assert.equal(part.text, "ok");
+  };
+  await consume(route(candidates, start, (m) => chosen.push(m.id), signal));
+  assert.deepEqual(tried, ["first:free", "second:free"]);
+  assert.deepEqual(chosen, ["second:free"]);
+  assert.equal(
+    (await rank(candidates, [], "auto", signal, async () => 100)).length,
+    3,
+  );
+  let count = 0;
+  await assert.rejects(
+    consume(
+      route(
+        candidates,
+        () => {
+          count++;
+          return [{ text: "ok" }, { error: { code: 503 } }];
+        },
+        () => {},
+        signal,
+      ),
+    ),
+    (e) => e.code === 503,
+  );
+  assert.equal(count, 1);
+  count = 0;
+  await assert.rejects(
+    consume(
+      route(
+        candidates,
+        () => {
+          count++;
+          throw { status: 502 };
+        },
+        () => {},
+        signal,
+      ),
+    ),
+    (e) => e.status === 502,
+  );
+  assert.equal(count, 3);
+});

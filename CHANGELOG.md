@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added optional Auto selection to OpenRouter Free using 24-hour endpoint uptime and weekly usage, with bounded free-only failover.
+
 ## 1.1.1
 
 - OpenRouter and OpenRouter Free now report rate limits with the model ID, HTTP status and retry guidance when available. Rate limits still apply.

@@ -67,7 +67,7 @@ const split = (v) =>
     ?.split(",")
     .map((x) => x.trim())
     .filter(Boolean) ?? [];
-function isFree(m) {
+export function isFree(m) {
   const zero = (v) =>
     v === 0 || (typeof v === "string" && /^0(?:[.]0+)?$/.test(v));
   return Boolean(

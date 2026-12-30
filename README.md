@@ -47,6 +47,16 @@ node register.mjs install free
 
 Open the model picker in T3 Code on desktop or on a phone connected to the same host. Select **OpenRouter Free** to see only tool-capable text models whose IDs end in `:free` and whose advertised rates are all zero. **OpenRouter** still shows the full catalog. Both support delegation and share the hourly public catalog cache. Their saved sessions are separate.
 
+#### Auto mode
+
+Choose **OpenRouter Free → Auto · Best available · Free** in the model picker. To make it the default for new free sessions, set `OPENROUTER_MODEL=t3-auto:free` on this provider. Manual selections stay pinned. Use **usage** in the thread to see the last model Auto selected.
+
+Auto checks for compatible tools, image inputs and reasoning settings. It ranks models by the highest reported 24-hour uptime of their available tool endpoints, breaking ties by [OpenRouter weekly token usage](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties). Popularity is a proxy for usage, not a coding benchmark. Missing health data ranks last. The public catalog and in-process endpoint metrics refresh on demand after one hour.
+
+Before output begins, Auto can try up to three distinct free models on a rate limit or transient provider error. Failed candidates cool down for at least 30 seconds. Once a response starts, the model stays fixed for that turn, including tool calls. Automatic attempts can consume multiple free requests. Auto replaces the manual fallback list and never selects a paid model. Your existing routing and privacy restrictions still apply.
+
+Auto is available from the source checkout. The v1.1.1 standalone ZIP predates this feature.
+
 A shared `OPENROUTER_API_KEY` inherited by T3 or a terminal login works for both entries. If your key is set only in the original provider's settings, add it as a sensitive variable to **OpenRouter Free** too. The installer does not copy secrets between entries.
 
 Paid and unpriced models are excluded, including configured fallbacks. Requests also set zero maximum rates for input, output, images and requests. If no eligible models are available, the free agent stops instead of switching to a paid model. Free endpoints may be rate-limited. This restriction applies to OpenRouter inference. External tools can still use billable services.

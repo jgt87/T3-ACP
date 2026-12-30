@@ -1,3 +1,4 @@
+import { AUTO, autoOption, rank, route } from "./auto.mjs";
 import { promptError } from "./errors.mjs";
 import manifest from "./package.json" with { type: "json" };
 import { makeCatalog, modelOption } from "./catalog.mjs";
@@ -35,7 +36,7 @@ function options(s) {
       category: "model",
       type: "select",
       currentValue: s.model,
-      options: s.list.map(modelOption),
+      options: [...(freeOnly ? [autoOption] : []), ...s.list.map(modelOption)],
     },
     {
       id: "effort",
@@ -95,7 +96,10 @@ function agent(conn) {
         !s.list.some((m) => m.id === s.model)
       )
         s.list = [...s.list, { id: s.model }];
-      if (!s.list.some((m) => m.id === s.model))
+      if (
+        !(freeOnly && s.model === AUTO) &&
+        !s.list.some((m) => m.id === s.model)
+      )
         throw Error("Saved model unavailable or filtered out");
       if (sessions.get(s.id)?.controller) throw Error("Busy session");
       if (sessions.has(s.id)) await disconnect(sessions.get(s.id));
@@ -130,29 +134,32 @@ function agent(conn) {
         );
       const list = filtered(await models());
       const model =
-        [
-          process.env.OPENROUTER_MODEL,
-          "nvidia/nemotron-3.5-lightning:free",
-          "google/gemma-4-31b-it:free",
-        ].find((id) => list.some((m) => m.id === id)) ??
-        list.find((m) => m.id.endsWith(":free"))?.id ??
-        list.find(
-          (m) =>
-            Number(m.pricing?.prompt) === 0 &&
-            Number(m.pricing?.completion) === 0,
-        )?.id ??
-        (freeOnly ||
-        process.env.OPENROUTER_VENDORS ||
-        process.env.OPENROUTER_CAPABILITIES ||
-        process.env.OPENROUTER_MAX_PRICE
-          ? list[0].id
-          : "openrouter/free");
+        freeOnly && process.env.OPENROUTER_MODEL === AUTO
+          ? AUTO
+          : ([
+              process.env.OPENROUTER_MODEL,
+              "nvidia/nemotron-3.5-lightning:free",
+              "google/gemma-4-31b-it:free",
+            ].find((id) => list.some((m) => m.id === id)) ??
+            list.find((m) => m.id.endsWith(":free"))?.id ??
+            list.find(
+              (m) =>
+                Number(m.pricing?.prompt) === 0 &&
+                Number(m.pricing?.completion) === 0,
+            )?.id ??
+            (freeOnly ||
+            process.env.OPENROUTER_VENDORS ||
+            process.env.OPENROUTER_CAPABILITIES ||
+            process.env.OPENROUTER_MAX_PRICE
+              ? list[0].id
+              : "openrouter/free"));
       const s = {
         id: crypto.randomUUID(),
         cwd: await realpath(cwd),
-        list: list.some((m) => m.id === model)
-          ? list
-          : [...list, { id: model }],
+        list:
+          model === AUTO || list.some((m) => m.id === model)
+            ? list
+            : [...list, { id: model }],
         model,
         cost: 0,
         effort: "auto",
@@ -178,7 +185,7 @@ function agent(conn) {
         !s ||
         s.controller ||
         configId !== "model" ||
-        !s.list.some((m) => m.id === value)
+        (!(freeOnly && value === AUTO) && !s.list.some((m) => m.id === value))
       )
         throw Error("Unavailable model or busy session");
       s.model = value;
@@ -200,7 +207,11 @@ function agent(conn) {
           "agent_message_chunk",
           user.endsWith("credits")
             ? await credits(apiKey)
-            : "Session spend: $" + s.cost.toFixed(6),
+            : "Session spend: $" +
+                s.cost.toFixed(6) +
+                (s.model === AUTO && s.lastModel
+                  ? "\nLast Auto model: " + s.lastModel
+                  : ""),
         );
         return { stopReason: "end_turn" };
       }
@@ -209,24 +220,58 @@ function agent(conn) {
       const client = new OpenAI({
         apiKey,
         baseURL,
-        maxRetries: 2,
+        maxRetries: s.model === AUTO ? 0 : 2,
         timeout: 120000,
       });
       const messages = structuredClone(s.messages);
       messages.push({ role: "user", content: user });
       const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+      const automatic = freeOnly && s.model === AUTO;
+      let active = s.model;
       try {
+        const ranked = automatic
+          ? await rank(filtered(await models()), messages, s.effort, signal)
+          : [];
+        let chosen;
         for (let step = 0; step < 24; step++) {
-          const model = s.list.find((m) => m.id === s.model);
-          compact(messages, model?.context_length);
+          const model = automatic
+            ? (chosen ?? ranked[0])
+            : s.list.find((m) => m.id === s.model);
+          if (!automatic) compact(messages, model?.context_length);
           const available = [
             ...tools,
             ...Array.from(s.external.values(), (v) => v.definition),
           ].slice(0, 128);
-          const stream = await client.chat.completions.create(
-            requestFor(s, messages, available),
-            { signal },
-          );
+          const stream = automatic
+            ? route(
+                chosen ? [chosen] : ranked,
+                (candidate) => {
+                  active = candidate.id;
+                  compact(messages, candidate.context_length);
+                  const body = requestFor(
+                    { ...s, model: active, list: ranked },
+                    messages,
+                    available,
+                    { ...process.env, OPENROUTER_FALLBACKS: "" },
+                    true,
+                  );
+                  return client.chat.completions.create(body, { signal });
+                },
+                async (candidate) => {
+                  if (!chosen)
+                    await chunk(
+                      "agent_thought_chunk",
+                      "Auto selected " + candidate.id + "\n",
+                    );
+                  chosen = candidate;
+                  s.lastModel = candidate.id;
+                },
+                signal,
+              )
+            : await client.chat.completions.create(
+                requestFor(s, messages, available),
+                { signal },
+              );
           let reported = false;
           let content = "",
             finish;
@@ -244,7 +289,7 @@ function agent(conn) {
                 throw Error("No reported cost. Stopping budgeted session.");
               s.cost += Number(u.cost) || 0;
               await save(s);
-              const size = s.list.find((m) => m.id === s.model)?.context_length;
+              const size = (chosen ?? model)?.context_length;
               if (size)
                 await send({
                   sessionUpdate: "usage_update",
@@ -312,7 +357,7 @@ function agent(conn) {
       } catch (e) {
         if (signal.aborted) return { stopReason: "cancelled", usage };
         if (e instanceof acp.RequestError) throw e;
-        throw promptError(e, s.model);
+        throw promptError(e, active);
       } finally {
         delete s.controller;
       }

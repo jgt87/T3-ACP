@@ -24,6 +24,7 @@ export async function save(s) {
       id,
       cwd,
       model,
+      lastModel: s.lastModel,
       cost,
       messages,
       effort,

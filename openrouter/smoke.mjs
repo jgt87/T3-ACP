@@ -56,6 +56,12 @@ try {
   console.log(init.agentInfo?.name, init.protocolVersion);
   if (
     !vibe &&
+    (!init.agentCapabilities.mcpCapabilities?.http ||
+      !init.agentCapabilities.mcpCapabilities?.sse)
+  )
+    throw Error("Missing HTTP/SSE MCP capabilities");
+  if (
+    !vibe &&
     (init.agentInfo?.version !== manifest.version ||
       init.agentInfo?.title !== (free ? "OpenRouter Free" : "OpenRouter"))
   )

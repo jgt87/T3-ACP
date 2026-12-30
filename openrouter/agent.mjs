@@ -1,3 +1,4 @@
+import { promptError } from "./errors.mjs";
 import manifest from "./package.json" with { type: "json" };
 import { makeCatalog, modelOption } from "./catalog.mjs";
 import * as acp from "@agentclientprotocol/sdk";
@@ -61,6 +62,7 @@ function agent(conn) {
         },
         agentCapabilities: {
           loadSession: true,
+          mcpCapabilities: { http: true, sse: true },
           sessionCapabilities: { list: {} },
           promptCapabilities: { embeddedContext: true, image: true },
         },
@@ -231,7 +233,7 @@ function agent(conn) {
           const calls = [],
             details = [];
           for await (const part of stream) {
-            if (part.error) throw Error(part.error.message);
+            if (part.error) throw promptError(part.error, s.model);
             const u = part.usage;
             if (u) {
               reported = true;
@@ -309,9 +311,8 @@ function agent(conn) {
         return { stopReason: "max_turn_requests", usage };
       } catch (e) {
         if (signal.aborted) return { stopReason: "cancelled", usage };
-        throw Error(
-          String(e.message).replaceAll(apiKey, "[redacted]").slice(0, 600),
-        );
+        if (e instanceof acp.RequestError) throw e;
+        throw promptError(e, s.model);
       } finally {
         delete s.controller;
       }

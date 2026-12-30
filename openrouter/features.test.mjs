@@ -177,3 +177,67 @@ test("free provider excludes ambiguous prices and prevents paid fallback or rest
     /verified free/,
   );
 });
+
+import { promptError } from "./errors.mjs";
+import { createServer } from "node:http";
+test("rate limits reach the ACP message without upstream bodies or credentials", () => {
+  const err = promptError(
+    {
+      status: 429,
+      message: "private",
+      headers: new Headers({ "retry-after": "30" }),
+    },
+    "z-ai/glm-5.3:free",
+  ).toResult().error;
+  assert.match(err.message, /glm-5.3:free.*429.*Retry in 30 seconds/);
+  assert.doesNotMatch(JSON.stringify(err), /private/);
+  assert.match(promptError({ code: 429 }, "test").message, /Rate limit/);
+});
+test("HTTP MCP forwards client headers and discovers tools", async (t) => {
+  const server = createServer(async (req, res) => {
+    if (
+      req.method !== "POST" ||
+      req.headers.authorization !== "Bearer fixture"
+    ) {
+      res.writeHead(405).end();
+      return;
+    }
+    let text = "";
+    for await (const part of req) text += part;
+    const { method, id, params } = JSON.parse(text);
+    if (id == null) {
+      res.writeHead(202).end();
+      return;
+    }
+    const result =
+      method === "initialize"
+        ? {
+            capabilities: { tools: {} },
+            protocolVersion: params.protocolVersion,
+            serverInfo: { name: "fixture", version: "1" },
+          }
+        : {
+            tools: [
+              { name: "ping", inputSchema: { type: "object", properties: {} } },
+            ],
+          };
+    res
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const s = { id: "test" };
+  t.after(async () => {
+    await disconnect(s);
+    server.close();
+  });
+  await connect(s, [
+    {
+      name: "fixture",
+      type: "http",
+      url: "http://127.0.0.1:" + server.address().port + "/mcp",
+      headers: [{ name: "Authorization", value: "Bearer fixture" }],
+    },
+  ]);
+  assert.equal(s.external.size, 1);
+});

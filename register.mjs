@@ -1,15 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
+import {
+  settings,
+  vibeId,
+  discover,
+  installLocal,
+  local,
+  probe,
+} from "./vibe.mjs";
 const root = import.meta.dirname;
-const settings = path.join(
-  process.env.T3CODE_HOME || path.join(os.homedir(), ".t3"),
-  "userdata",
-  "settings.json",
-);
 const original = fs.readFileSync(settings, "utf8");
 const data = JSON.parse(original);
 const providers = (data.providerInstances ??= {});
+const previous = providers[vibeId]?.config?.commandPath;
+const external = discover(previous);
+if (!external && process.argv.includes("--install")) installLocal();
+if (!external && !probe(local))
+  throw Error("Vibe ACP unavailable. Run setup.ps1.");
+const vibe = external ?? local;
+console.log(
+  external ? "Using existing Vibe ACP:" : "Using isolated Vibe ACP:",
+  vibe,
+);
 for (const [id, displayName, commandPath, commandArgs] of [
   [
     "acpRegistry_openrouter",
@@ -17,12 +29,7 @@ for (const [id, displayName, commandPath, commandArgs] of [
     process.execPath,
     [path.join(root, "openrouter", "agent.mjs")],
   ],
-  [
-    "acpRegistry_mistral_vibe",
-    "Mistral Vibe",
-    path.join(root, ".venv", "Scripts", "vibe-acp.exe"),
-    [],
-  ],
+  [vibeId, "Mistral Vibe", vibe, []],
 ]) {
   for (const file of [commandPath, ...commandArgs]) fs.accessSync(file);
   const existing = providers[id];

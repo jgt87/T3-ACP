@@ -1,3 +1,4 @@
+import { settings, vibeId } from "../vibe.mjs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { spawn } from "node:child_process";
@@ -6,14 +7,16 @@ import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 const vibe = process.argv.includes("--vibe");
+const executable = vibe
+  ? JSON.parse(await readFile(settings, "utf8")).providerInstances[vibeId]
+      .config.commandPath
+  : process.execPath;
 const cwd = await mkdtemp(path.join(os.tmpdir(), "acp-test-"));
 const edit = process.argv.includes("--edit");
 const marker = crypto.randomUUID();
 if (edit) await writeFile(path.join(cwd, "input.txt"), marker);
 const proc = spawn(
-  vibe
-    ? fileURLToPath(new URL("../.venv/Scripts/vibe-acp.exe", import.meta.url))
-    : process.execPath,
+  executable,
   vibe ? [] : [fileURLToPath(new URL("agent.mjs", import.meta.url))],
   { cwd, windowsHide: true, stdio: ["pipe", "pipe", "inherit"] },
 );

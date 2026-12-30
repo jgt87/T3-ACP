@@ -3,6 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
+export const win = process.platform === "win32";
+export const bin = win ? "Scripts" : "bin",
+  exe = win ? "vibe-acp.exe" : "vibe-acp";
 const root = import.meta.dirname;
 export const settings = path.join(
   process.env.T3CODE_HOME || path.join(os.homedir(), ".t3"),
@@ -10,7 +13,7 @@ export const settings = path.join(
   "settings.json",
 );
 export const vibeId = "acpRegistry_mistral_vibe";
-export const local = path.join(root, ".venv", "Scripts", "vibe-acp.exe");
+export const local = path.join(root, ".venv", bin, exe);
 
 export function probe(file) {
   if (!file || !path.isAbsolute(file) || !fs.existsSync(file)) return false;
@@ -34,7 +37,7 @@ export function discover(
   if (env.VIBE_ACP_PATH) {
     if (!works(env.VIBE_ACP_PATH))
       throw Error(
-        "VIBE_ACP_PATH must point to a working absolute vibe-acp.exe path",
+        "VIBE_ACP_PATH must point to a working absolute vibe-acp path",
       );
     return env.VIBE_ACP_PATH;
   }
@@ -46,38 +49,39 @@ export function discover(
     env.PIPX_BIN_DIR,
     path.join(home, ".local", "bin"),
     path.join(home, ".vibe", "bin"),
-    path.join(
-      home,
-      ".local",
-      "share",
-      "uv",
-      "tools",
-      "mistral-vibe",
-      "Scripts",
-    ),
-    path.join(home, "pipx", "venvs", "mistral-vibe", "Scripts"),
+    path.join(home, ".local", "share", "uv", "tools", "mistral-vibe", bin),
+    path.join(home, "pipx", "venvs", "mistral-vibe", bin),
   ];
   const candidates = dirs
     .filter((dir) => dir && path.isAbsolute(dir))
-    .map((dir) => path.join(dir, "vibe-acp.exe"));
+    .map((dir) => path.join(dir, exe));
   if (previous) candidates.push(previous);
   return [...new Set(candidates)].find(
     (file) =>
       path.resolve(file).toLowerCase() !== local.toLowerCase() &&
-      path.basename(file).toLowerCase() === "vibe-acp.exe" &&
+      path.basename(file).toLowerCase() === exe &&
       works(file),
   );
 }
 
 export function installLocal() {
-  const python = path.join(root, ".venv", "Scripts", "python.exe");
+  const python = path.join(root, ".venv", bin, win ? "python.exe" : "python");
   function uv(args) {
-    const result = spawnSync("uv.exe", args, { cwd: root, stdio: "inherit" });
+    const result = spawnSync(win ? "uv.exe" : "uv", args, {
+      cwd: root,
+      stdio: "inherit",
+    });
     if (result.error || result.status !== 0)
       throw Error(
         "Could not install Vibe. Install uv or set VIBE_ACP_PATH to an existing vibe-acp.exe.",
       );
   }
   if (!fs.existsSync(python)) uv(["venv", "--python", "3.13", ".venv"]);
-  uv(["pip", "install", "--python", python, "-r", "requirements.txt"]);
+  uv([
+    "pip",
+    "install",
+    "--python",
+    python,
+    ...(win ? ["-r", "requirements.txt"] : ["mistral-vibe==3.2.9"]),
+  ]);
 }

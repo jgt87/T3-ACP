@@ -1,9 +1,24 @@
+import {
+  resolve,
+  instructions,
+  gitInfo,
+  search,
+  windows,
+  restricted,
+} from "./workspace.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const run = promisify(execFile);
 const definitions = {
+  edit: [
+    "Replace exactly one nonempty literal match.",
+    "edit",
+    ["path", "before", "after"],
+  ],
+  git: ["Show status, diff or staged summary.", "read", ["action"]],
+  search: ["Literal ripgrep search.", "search", ["query"]],
   list: [
     "List a directory relative to the workspace. Use . for root.",
     "search",
@@ -16,7 +31,7 @@ const definitions = {
     ["path", "content"],
   ],
   shell: [
-    "Run a noninteractive PowerShell command from the workspace.",
+    windows ? "Run a PowerShell command" : "Run a POSIX shell command",
     "execute",
     ["command"],
   ],
@@ -38,33 +53,6 @@ export const tools = Object.entries(definitions).map(
     },
   }),
 );
-function inside(root, target) {
-  const rel = path.relative(root, target);
-  if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel))
-    throw Error("Outside workspace");
-}
-async function resolve(root, name, create) {
-  if (!name || name.includes(":") || path.isAbsolute(name))
-    throw Error("Expected relative workspace path");
-  const target = path.resolve(root, name);
-  inside(root, target);
-  const parent =
-    target === root ? root : await fs.realpath(path.dirname(target));
-  inside(root, parent);
-  try {
-    const stat = await fs.lstat(target);
-    if (stat.isSymbolicLink() || (stat.nlink > 1 && stat.isFile()))
-      throw Error("Links are unsupported");
-    inside(root, await fs.realpath(target));
-    if (!stat.isDirectory() && !stat.isFile()) throw Error("Invalid file type");
-    if (stat.isFile() && stat.size > 1024 * 1024)
-      throw Error("File exceeds 1 MiB");
-    return { target, exists: true };
-  } catch (e) {
-    if (create && e.code === "ENOENT") return { target, exists: false };
-    throw e;
-  }
-}
 export async function execute(s, call, conn, send, signal) {
   const { name, arguments: args } = call.function;
   const toolCallId = call.id;
@@ -76,13 +64,34 @@ export async function execute(s, call, conn, send, signal) {
     if (keys.some((k) => typeof input[k] !== "string"))
       throw Error("Invalid arguments");
     const shell = name === "shell",
-      edit = name === "write";
-    const file = shell ? null : await resolve(s.cwd, input.path, edit);
+      edit = name === "write" || name === "edit";
+    const file =
+      shell || name === "git" || name === "search"
+        ? null
+        : await resolve(s.cwd, input.path, name === "write");
     const old =
       edit && file.exists ? await fs.readFile(file.target, "utf8") : null;
+    if (name === "edit") {
+      const index = old.indexOf(input.before);
+      if (
+        !input.before ||
+        index < 0 ||
+        old.indexOf(input.before, index + 1) >= 0
+      )
+        throw Error("Expected one exact match");
+      input.content =
+        old.slice(0, index) +
+        input.after +
+        old.slice(index + input.before.length);
+    }
+    if (edit && Buffer.byteLength(input.content) > 1048576)
+      throw Error("File exceeds 1 MiB");
     const info = {
       toolCallId,
-      title: name + " " + (shell ? input.command : input.path),
+      title:
+        name +
+        " " +
+        (input.command ?? input.path ?? input.query ?? input.action),
       kind,
       status: "pending",
       rawInput: input,
@@ -116,22 +125,29 @@ export async function execute(s, call, conn, send, signal) {
     }
     signal.throwIfAborted();
     let result;
-    if (shell) {
+    if (name === "git") result = await gitInfo(s.cwd, input.action, signal);
+    else if (name === "search")
+      result = await search(s.cwd, input.query, signal);
+    else if (shell) {
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([k]) =>
-          /^(path|systemroot|windir|comspec|pathext|temp|tmp|userprofile|appdata|localappdata|programfiles|homedrive|homepath|os)$/i.test(
+          /^(path|home|lang|systemroot|windir|comspec|pathext|temp|tmp|userprofile|appdata|localappdata|programfiles|homedrive|homepath|os)$/i.test(
             k,
           ),
         ),
       );
       const { stdout, stderr } = await run(
-        path.join(process.env.ProgramFiles, "PowerShell", "7", "pwsh.exe"),
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          '$ErrorActionPreference="Stop"; ' + input.command,
-        ],
+        windows
+          ? path.join(process.env.ProgramFiles, "PowerShell", "7", "pwsh.exe")
+          : "/bin/sh",
+        windows
+          ? [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              '$ErrorActionPreference="Stop"; ' + input.command,
+            ]
+          : ["-c", input.command],
         {
           cwd: s.cwd,
           env,
@@ -154,8 +170,18 @@ export async function execute(s, call, conn, send, signal) {
       });
       result = "Saved " + input.path;
     } else if (name === "list")
-      result = (await fs.readdir(file.target)).join("\n");
-    else result = await fs.readFile(file.target, "utf8");
+      result = (await fs.readdir(file.target))
+        .filter((n) => !restricted.test(n))
+        .join("\n");
+    else {
+      const notes =
+        path.dirname(input.path) !== "."
+          ? await instructions(s.cwd, input.path)
+          : "";
+      result =
+        (await fs.readFile(file.target, "utf8")) +
+        (notes ? "\nApplicable instructions:\n" + notes : "");
+    }
     return await finish(result || "(empty)", "completed");
   } catch (e) {
     return await finish("Error: " + e.message, "failed");

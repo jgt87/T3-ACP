@@ -6,7 +6,7 @@ const hour = 60 * 60 * 1000;
 const cacheFile = path.join(
   process.env.LOCALAPPDATA || os.homedir(),
   "T3-ACP",
-  "models-v1.json",
+  "models-v2.json",
 );
 const aliases = new Map(
   Object.entries({
@@ -134,12 +134,25 @@ export function makeCatalog(file = cacheFile, request = fetch, now = Date.now) {
             m.supported_parameters?.includes("tools") &&
             m.architecture?.output_modalities?.includes("text"),
         )
-        .map(({ id, name, context_length, pricing }) => ({
-          id,
-          name,
-          context_length,
-          pricing,
-        }));
+        .map(
+          ({
+            id,
+            name,
+            context_length,
+            pricing,
+            architecture,
+            supported_parameters,
+          }) => ({
+            capabilities: [
+              ...supported_parameters,
+              ...(architecture.input_modalities ?? []),
+            ],
+            id,
+            name,
+            context_length,
+            pricing,
+          }),
+        );
       if (!models.length) throw Error("No tool models");
       current = { time: now(), models };
       const temp = file + "." + crypto.randomUUID() + ".tmp";

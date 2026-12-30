@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { discover, local } from "./vibe.mjs";
+import { discover, local, exe as command } from "./vibe.mjs";
 const home = path.resolve("test profile");
 const bin = path.join(home, ".local", "bin");
-const exe = path.join(bin, "vibe-acp.exe");
-const previous = path.join(home, "previous", "vibe-acp.exe");
+const exe = path.join(bin, command);
+const previous = path.join(home, "previous", command);
 test("override wins and an invalid override fails explicitly", () => {
   const env = { VIBE_ACP_PATH: previous, PATH: bin };
   assert.equal(

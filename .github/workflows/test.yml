@@ -1,0 +1,33 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install ripgrep
+        shell: bash
+        run: |
+          if ! command -v rg; then
+            case "$RUNNER_OS" in
+              Windows) choco install ripgrep -y ;;
+              Linux) sudo apt-get update && sudo apt-get install -y ripgrep ;;
+              macOS) brew install ripgrep ;;
+            esac
+          fi
+      - run: npm ci --prefix openrouter --ignore-scripts
+      - run: node --test register.test.mjs vibe.test.mjs
+      - run: npm test --prefix openrouter
+      - name: ACP session handshake and reload
+        run: node openrouter/smoke.mjs
+        env:
+          OPENROUTER_API_KEY: offline-placeholder

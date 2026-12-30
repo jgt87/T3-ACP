@@ -10,14 +10,16 @@ const vibe = process.argv.includes("--vibe");
 const executable = vibe
   ? JSON.parse(await readFile(settings, "utf8")).providerInstances[vibeId]
       .config.commandPath
-  : process.execPath;
+  : process.env.ACP_BINARY || process.execPath;
 const cwd = await mkdtemp(path.join(os.tmpdir(), "acp-test-"));
 const edit = process.argv.includes("--edit");
 const marker = crypto.randomUUID();
 if (edit) await writeFile(path.join(cwd, "input.txt"), marker);
 const proc = spawn(
   executable,
-  vibe ? [] : [fileURLToPath(new URL("agent.mjs", import.meta.url))],
+  vibe || process.env.ACP_BINARY
+    ? []
+    : [fileURLToPath(new URL("agent.mjs", import.meta.url))],
   { cwd, windowsHide: true, stdio: ["pipe", "pipe", "inherit"] },
 );
 const timer = setTimeout(() => proc.kill(), 90000);
@@ -63,6 +65,21 @@ try {
       configId: model.id,
       value,
     });
+    await client.setSessionConfigOption({
+      sessionId: s.sessionId,
+      configId: "effort",
+      value: "auto",
+    });
+    const restored = await client.loadSession({
+      sessionId: s.sessionId,
+      cwd,
+      mcpServers: [],
+    });
+    if (
+      restored.configOptions.find((o) => o.id === "model").currentValue !==
+      value
+    )
+      throw Error("Model was not restored");
     if (process.argv.includes("--live")) {
       if (!value.endsWith(":free")) throw Error("Free model required");
       const r = await client.prompt({

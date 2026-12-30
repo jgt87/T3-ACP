@@ -37,7 +37,10 @@ test("workspace, permissions, and edit previews", async (t) => {
   assert.match(await call("write", input), /Saved/);
   assert.equal(await call("read", input), "hello");
   assert.match(
-    await call("shell", { command: 'Write-Output "works"' }),
+    await call("shell", {
+      command:
+        process.platform !== "win32" ? "echo works" : 'Write-Output "works"',
+    }),
     /works/,
   );
   assert.equal(requests, 4);

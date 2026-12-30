@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import { filtered, content, requestFor } from "./router.mjs";
+import { compact } from "./state.mjs";
+import { execute } from "./tools.mjs";
+import { instructions, resolve, search } from "./workspace.mjs";
+import { connect, invoke, disconnect } from "./mcp.mjs";
+const temp = async (t) => {
+  const cwd = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "t3-test-")),
+  );
+  t.after(() => fs.rm(cwd, { recursive: true, force: true }));
+  return cwd;
+};
+test("routing, privacy, images, filtering, cap and prompt cache", () => {
+  const list = ["anthropic/a", "google/b"].map((id) => ({
+    id,
+    pricing: { prompt: "0.000001", completion: "0.000002" },
+    capabilities: ["image"],
+  }));
+  const s = { model: list[0].id, list, cost: 0, effort: "low" };
+  const env = {
+    OPENROUTER_FALLBACKS: "google/b",
+    OPENROUTER_PROVIDERS: "Amazon",
+    OPENROUTER_ZDR: "1",
+    OPENROUTER_DENY_DATA: "1",
+    OPENROUTER_SESSION_USD: ".01",
+    OPENROUTER_CACHE: "1",
+  };
+  const body = requestFor(s, [{ role: "system", content: "hi" }], [], env);
+  assert.equal(body.provider.zdr, true);
+  assert.equal(body.provider.data_collection, "deny");
+  assert.equal(body.reasoning.effort, "low");
+  assert.deepEqual(
+    body.models,
+    list.map((m) => m.id),
+  );
+  assert.equal(body.messages[0].content[0].cache_control.type, "ephemeral");
+  assert.ok(body.max_tokens > 0 && body.max_tokens < 5000);
+  assert.throws(
+    () =>
+      requestFor({ ...s, cost: 1 }, [], [], { OPENROUTER_SESSION_USD: "1" }),
+    /limit/,
+  );
+  assert.deepEqual(
+    filtered(list, {
+      OPENROUTER_CAPABILITIES: "image",
+      OPENROUTER_VENDORS: "google",
+      OPENROUTER_MAX_PRICE: "2",
+    }),
+    list.slice(1),
+  );
+  assert.throws(() => filtered(list, { OPENROUTER_MAX_PRICE: "0" }));
+  assert.equal(
+    content([{ type: "image", mimeType: "image/png", data: "AA==" }])[0]
+      .image_url.url,
+    "data:image/png;base64,AA==",
+  );
+});
+test("compaction retains current turn and never leaves orphaned tool results", () => {
+  const m = [
+    { role: "system", content: "rules" },
+    { role: "user", content: "old" },
+    { role: "assistant", tool_calls: [{}] },
+    { role: "tool", content: "x".repeat(10000) },
+    { role: "user", content: "new" },
+  ];
+  compact(m, 2000);
+  assert.equal(m[0].content, "rules");
+  assert.equal(m.at(-1).content, "new");
+  assert.ok(!m.some((x) => x.role === "tool"));
+});
+test("precise edits, protected paths, local instructions and search", async (t) => {
+  const cwd = await temp(t);
+  await fs.writeFile(path.join(cwd, "AGENTS.md"), "test rules");
+  await fs.writeFile(path.join(cwd, "a.txt"), "one two two");
+  await fs.writeFile(path.join(cwd, "credentials.json"), "private marker");
+  assert.match(await instructions(cwd), /test rules/);
+  await assert.rejects(resolve(cwd, ".env.local"), /Protected/);
+  const edit = (before) =>
+    execute(
+      { cwd, id: "s" },
+      {
+        id: "edit",
+        function: {
+          name: "edit",
+          arguments: JSON.stringify({ path: "a.txt", before, after: "NEW" }),
+        },
+      },
+      {
+        requestPermission: async () => ({
+          outcome: { outcome: "selected", optionId: "yes" },
+        }),
+      },
+      async () => {},
+      new AbortController().signal,
+    );
+  assert.match(await edit("two"), /exact match/);
+  assert.match(await edit("one"), /Saved/);
+  assert.equal(
+    await fs.readFile(path.join(cwd, "a.txt"), "utf8"),
+    "NEW two two",
+  );
+  assert.match(await search(cwd, "NEW"), /a.txt/);
+  assert.equal(await search(cwd, "private marker"), "No matches");
+});
+test("stdio MCP discovery, refusal and authorized invocation", async (t) => {
+  const s = { cwd: process.cwd(), id: "s" };
+  const code =
+    "require('readline').createInterface({input:process.stdin}).on('line',l=>{const {method,id}=JSON.parse(l);if(id==null)return;const result=method==='initialize'?{protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'test',version:'1'}}:method==='tools/list'?{tools:[{name:'ping',inputSchema:{type:'object',properties:{}}}]}:{content:[{type:'text',text:'pong'}]};console.log(JSON.stringify({jsonrpc:'2.0',id,result}))})";
+  await connect(s, [
+    { name: "fixture", command: process.execPath, args: ["-e", code], env: [] },
+  ]);
+  t.after(() => disconnect(s));
+  assert.equal(s.external.size, 1);
+  const call = (optionId) =>
+    invoke(
+      s,
+      {
+        id: "x",
+        function: { name: [...s.external.keys()][0], arguments: "{}" },
+      },
+      {
+        requestPermission: async () => ({
+          outcome: { outcome: "selected", optionId },
+        }),
+      },
+      async () => {},
+      new AbortController().signal,
+    );
+  assert.match(await call("no"), /denied/);
+  assert.match(await call("yes"), /pong/);
+});

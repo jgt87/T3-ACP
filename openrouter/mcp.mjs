@@ -1,3 +1,4 @@
+import manifest from "./package.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -7,7 +8,7 @@ export async function connect(s, servers = []) {
   s.external = new Map();
   s.clients = [];
   for (const server of servers) {
-    const client = new Client({ name: "t3-acp", version: "1.0.0" });
+    const client = new Client({ name: "t3-acp", version: manifest.version });
     try {
       const pairs = (items) =>
         Object.fromEntries(

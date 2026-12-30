@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+- The standalone Windows x64 agent supports `--free-only` and `--version`. Existing commands without arguments keep the full catalog.
 
 - Added OpenRouter Free as a separate source installation with isolated session history, zero-price filtering and request-time checks. The installer defaults to all three entries. The original `both` option still selects OpenRouter and Mistral Vibe.
 

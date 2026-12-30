@@ -1,3 +1,4 @@
+import manifest from "./package.json" with { type: "json" };
 import { settings, vibeId } from "../vibe.mjs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
@@ -53,6 +54,12 @@ try {
     clientCapabilities: {},
   });
   console.log(init.agentInfo?.name, init.protocolVersion);
+  if (
+    !vibe &&
+    (init.agentInfo?.version !== manifest.version ||
+      init.agentInfo?.title !== (free ? "OpenRouter Free" : "OpenRouter"))
+  )
+    throw Error("Unexpected agent version or provider mode");
   const s = await client.newSession({ cwd, mcpServers: [] });
   const model = s.configOptions?.find((o) => o.category === "model");
   console.log(

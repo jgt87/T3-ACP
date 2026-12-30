@@ -1,3 +1,4 @@
+import manifest from "./package.json" with { type: "json" };
 import { makeCatalog, modelOption } from "./catalog.mjs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
@@ -55,7 +56,7 @@ function agent(conn) {
         protocolVersion: acp.PROTOCOL_VERSION,
         agentInfo: {
           name: "openrouter-acp",
-          version: "1.0.0",
+          version: manifest.version,
           title: freeOnly ? "OpenRouter Free" : "OpenRouter",
         },
         agentCapabilities: {
@@ -318,6 +319,8 @@ function agent(conn) {
   };
 }
 async function main() {
+  if (process.argv.includes("--version"))
+    return console.log("t3-openrouter", manifest.version);
   if (process.argv.includes("--login")) return login();
   apiKey = await key();
   const connection = new acp.AgentSideConnection(

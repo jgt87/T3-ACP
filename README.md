@@ -51,11 +51,24 @@ A shared `OPENROUTER_API_KEY` inherited by T3 or a terminal login works for both
 
 Paid and unpriced models are excluded, including configured fallbacks. Requests also set zero maximum rates for input, output, images and requests. If no eligible models are available, the free agent stops instead of switching to a paid model. Free endpoints may be rate-limited. This restriction applies to OpenRouter inference. External tools can still use billable services.
 
-To remove only this entry, run `node register.mjs uninstall free`. The v1.0.0 Windows executable predates free-only mode. Use the source installer above for this feature.
+To remove only this entry, run `node register.mjs uninstall free`. For a standalone installation, remove the corresponding entry in T3 Code instead.
 
 ### Windows standalone executable
 
-For OpenRouter alone, download the Windows x64 ZIP from [Releases](https://github.com/jgt87/T3-ACP/releases), verify the published SHA-256, extract it, and select **Settings → Providers → Add provider → Set up manually → Run a local command**. Choose `t3-openrouter.exe`. The executable includes Node.js. This path does not install Vibe or register providers automatically.
+Download the unsigned [Windows x64 ZIP](https://github.com/jgt87/T3-ACP/releases/latest/download/t3-openrouter-windows-x64.zip). Compare its SHA-256 with [SHA256SUMS.txt](https://github.com/jgt87/T3-ACP/releases/latest/download/SHA256SUMS.txt) before extracting it.
+
+```powershell
+Get-FileHash .\t3-openrouter-windows-x64.zip -Algorithm SHA256
+```
+
+In T3 Code, choose **Settings → Providers → Add provider → Set up manually → Run a local command**. Select the extracted `t3-openrouter.exe`. Version 1.1.0 and later can serve both entries from the same executable. Add each one separately.
+
+| Display name | Arguments | Catalog |
+| --- | --- | --- |
+| OpenRouter | Leave blank | All eligible models |
+| OpenRouter Free | `--free-only` | Verified free models only |
+
+**The argument controls free-only mode.** Changing the display name alone does not filter models. To upgrade, close running agent sessions, replace the previous executable and run `.\t3-openrouter.exe --version` to check the version. Existing entries without arguments keep the full catalog. Node.js is bundled. Vibe remains a separate installation.
 
 ### Sign in
 

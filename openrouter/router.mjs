@@ -109,7 +109,12 @@ export function requestFor(s, messages, tools, env = process.env) {
   if (env.OPENROUTER_DENY_DATA === "1") provider.data_collection = "deny";
   const order = split(env.OPENROUTER_PROVIDERS);
   if (order.length) provider.order = order;
-  if (env.OPENROUTER_STRICT_PROVIDERS === "1") provider.allow_fallbacks = false;
+  if (env.OPENROUTER_STRICT_PROVIDERS === "1") {
+    if (!order.length)
+      throw Error("Strict routing requires OPENROUTER_PROVIDERS");
+    provider.only = order;
+    provider.allow_fallbacks = false;
+  }
   const models = [
     s.model,
     ...split(env.OPENROUTER_FALLBACKS).filter(

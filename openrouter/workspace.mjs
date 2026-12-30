@@ -9,7 +9,8 @@ export const restricted =
 export async function resolve(root, name, create = false) {
   if (!name || name.includes(":") || path.isAbsolute(name))
     throw Error("Expected relative workspace path");
-  if (path.basename(root) === "T3-ACP-private") throw Error("Protected path");
+  if (root.split(path.sep).some((p) => /^T3-ACP-private$/i.test(p)))
+    throw Error("Protected path");
   const target = path.resolve(root, name);
   const rel = path.relative(root, target);
   if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel))

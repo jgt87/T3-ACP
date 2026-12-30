@@ -1,0 +1,8 @@
+# Changelog
+
+## 1.0.0
+
+- Added OpenRouter coding threads with hourly catalog discovery, context and pricing labels, images, reasoning controls, MCP tools, usage checks and optional routing preferences.
+- Added workspace instructions, exact edits, ripgrep, Git summaries, approval prompts, local session reload and automatic context compaction.
+- Added provider selection, existing Vibe detection, isolated Vibe installation, diagnostics, update, uninstall and profile recovery.
+- Added Windows, Linux and macOS CI and a standalone Windows x64 OpenRouter executable. The Windows executable is unsigned. Vibe remains a separate upstream installation.

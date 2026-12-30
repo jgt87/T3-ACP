@@ -73,9 +73,17 @@ function agent(conn) {
       return {};
     },
     async loadSession({ sessionId, cwd, mcpServers }) {
-      if (!apiKey) throw Error("Missing OpenRouter API key");
+      if (!apiKey) throw acp.RequestError.authRequired();
       const s = await restore(sessionId, await realpath(cwd));
       s.list = filtered(await models());
+      if (
+        s.model === "openrouter/free" &&
+        !process.env.OPENROUTER_VENDORS &&
+        !process.env.OPENROUTER_CAPABILITIES &&
+        !process.env.OPENROUTER_MAX_PRICE &&
+        !s.list.some((m) => m.id === s.model)
+      )
+        s.list = [...s.list, { id: s.model }];
       if (!s.list.some((m) => m.id === s.model))
         throw Error("Saved model unavailable or filtered out");
       if (sessions.get(s.id)?.controller) throw Error("Busy session");
@@ -105,7 +113,10 @@ function agent(conn) {
     },
     async newSession({ cwd, mcpServers }) {
       if (!apiKey)
-        throw Error("Set OPENROUTER_API_KEY in the provider environment");
+        throw acp.RequestError.authRequired(
+          undefined,
+          "Set OPENROUTER_API_KEY or run --login",
+        );
       const list = filtered(await models());
       const model =
         [
@@ -148,7 +159,7 @@ function agent(conn) {
         ["auto", "low", "medium", "high"].includes(value)
       ) {
         s.effort = value;
-        if (s.messages.length > 1) await save(s);
+        await save(s);
         return { configOptions: options(s) };
       }
       if (

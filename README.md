@@ -1,105 +1,85 @@
 # T3-ACP
 
-Use **OpenRouter** and **Mistral Vibe** as coding agents in [T3 Code](https://github.com/pingdotgg/t3code) on Windows. One PowerShell script registers both as local [Agent Client Protocol](https://agentclientprotocol.com/) (ACP) providers. You can keep updating T3 Code independently.
+[![Tests](https://github.com/jgt87/T3-ACP/actions/workflows/test.yml/badge.svg)](https://github.com/jgt87/T3-ACP/actions/workflows/test.yml) · [Releases](https://github.com/jgt87/T3-ACP/releases) · [MIT](LICENSE)
 
-| Provider | What runs on your PC | What you need |
-| --- | --- | --- |
-| OpenRouter | A Node.js agent that calls OpenRouter directly, streams responses, discovers tool-capable models, and reports usage and cost when available | An [OpenRouter API key](https://openrouter.ai/keys) |
-| Mistral Vibe | Mistral's official `vibe-acp.exe`, using your existing Vibe profile | A [Mistral Vibe sign-in](https://docs.mistral.ai/vibe/code/cli) |
+Use OpenRouter or Mistral Vibe for coding threads in [T3 Code](https://github.com/pingdotgg/t3code). Both run as local [ACP](https://agentclientprotocol.com/) agents, so you can update the desktop app independently.
 
-Setup registers both providers. You can sign in to just the one you want to use. OpenRouter works without OpenCode or Claude Code.
-
-## Quick start
-
-1. Install Git, [Node.js](https://nodejs.org/) 22.16 or newer with npm, and [PowerShell 7](https://github.com/PowerShell/PowerShell) in its default Windows location.
-2. Launch T3 Code once to create your profile. If you have no working `vibe-acp.exe`, install [uv](https://docs.astral.sh/uv/getting-started/installation/) for the fallback installation.
-3. In PowerShell, run these commands from the parent directory where you want to keep the project.
-
-```powershell
-git clone https://github.com/jgt87/T3-ACP.git
-Set-Location T3-ACP
-.\setup.ps1
-```
-
-Setup installs the locked Node dependencies and prints the Vibe executable it selected. It updates `providerInstances` in `%USERPROFILE%\.t3\userdata\settings.json`, respecting `T3CODE_HOME` if set. It leaves the T3 Code application and Vibe configuration files untouched.
-
-**Keep the checkout in place.** T3 Code launches the providers by absolute path. Open **Settings → Providers** and look for **OpenRouter** and **Mistral Vibe**.
-
-## Connect OpenRouter
-
-1. In **Settings → Providers → OpenRouter**, add `OPENROUTER_API_KEY` under **Environment variables** and mark it **Sensitive**. You can skip this if T3 Code already inherits the key.
-2. Start a new thread, choose **OpenRouter**, and select a model. The agent prefers a free model by default. Free endpoints may rate-limit requests. Paid models charge your OpenRouter account.
-3. Try asking the agent to list the files in a test folder and summarize its README.
-
-To set a preferred initial model, add `OPENROUTER_MODEL` with an exact model ID from the tool-capable catalog. If the ID is unavailable, the agent falls back to a free model.
-
-### Reading the model picker
-
-`MoonshotAI · Kimi K3.2 Flash · 1.05M · Paid $0.30/$1.20 per 1M` means about 1.05 million tokens of context, with input at $0.30 and output at $1.20 per million tokens. These are advertised text rates. Routing, caching, and additional charges can affect your bill. Free models show `Free`. Missing or dynamic rates show `Variable pricing`.
-
-The agent caches public model data in `%LOCALAPPDATA%\T3-ACP\models-v1.json` across launches. The first catalog request after one hour refreshes it. There is no background polling. If OpenRouter is unreachable, the agent reuses the last successful catalog or offers the free router on a first run. Existing sessions keep their catalog until reopened.
-
-Model options include vendor names and OpenRouter-hosted brand icon URLs in ACP `_meta`. Unknown brands use the OpenRouter icon. T3 Code currently displays a single provider icon for local ACP models and ignores these per-model URLs.
-
-## Connect Mistral Vibe
-
-If you use Vibe in VS Code, run setup under the same Windows account. Vibe normally reads [your user configuration](https://docs.mistral.ai/vibe/code/cli/configuration) from `%USERPROFILE%\.vibe\config.toml`. Project settings and environment differences can affect which configuration applies.
-
-Setup checks `PATH`, uv and pipx directories, common user locations, and the previously registered executable. It runs `vibe-acp --version` to validate candidates. If none works, uv installs the pinned Python dependencies into this checkout's `.venv`.
-
-To select a specific installation, set an absolute path in the current PowerShell session and rerun setup.
-
-```powershell
-$env:VIBE_ACP_PATH = 'C:\path to Vibe\vibe-acp.exe'
-.\setup.ps1
-```
-
-An invalid override stops setup. To return to automatic discovery, run `Remove-Item Env:VIBE_ACP_PATH` and rerun setup. If Vibe requests authentication, choose **Sign in** in T3 Code or run the `vibe.exe` next to the selected executable.
-
-## Permissions and limits
-
-> [!IMPORTANT]
-> Start in **Supervised** mode in a trusted workspace. The OpenRouter agent can list directories and read workspace text files without prompting. File contents and tool output can reach the selected model. Keep secrets outside the workspace.
-
-OpenRouter requests ACP permission before writing files or running PowerShell. T3 Code may approve automatically depending on your settings. Approved commands run as your Windows account and can access files outside the workspace. Vibe manages its own tools and permissions.
-
-The OpenRouter agent accepts text and embedded text context. It keeps conversation history in memory, with no native session reload or automatic compaction. Start a new thread when the context fills. Each prompt allows 24 model steps. Tool output is capped at 40,000 characters.
-
-## Troubleshooting
-
-| Symptom | What to check |
+| Provider | How it works |
 | --- | --- |
-| Setup cannot find `settings.json` | Open T3 Code and check that your shell uses the same profile and `T3CODE_HOME`. |
-| Vibe is installed but setup asks for uv | Check `Get-Command vibe-acp.exe` or set `VIBE_ACP_PATH` to the executable used by your editor. |
-| OpenRouter returns HTTP 429 | Choose another model or wait for the rate limit to reset. |
-| The provider stopped launching after a move | Rerun setup from the new checkout to refresh the registered paths. |
+| OpenRouter | A standalone agent calls OpenRouter directly. Choose a tool-capable model, attach images, search a repository, review edits, run commands and use MCP tools. |
+| Mistral Vibe | The installer registers Mistral's official Vibe ACP executable. Vibe manages its own accounts, tools and model selection. |
 
-## Update or remove
+## Install
 
-Run these commands in the checkout to update both integrations.
+Launch T3 Code once. Install Git, Node.js 22.16+ with npm, and [ripgrep](https://github.com/BurntSushi/ripgrep) for code search. For shell tools install PowerShell 7 at its default location on Windows. macOS and Linux use `/bin/sh`. Vibe needs [uv](https://docs.astral.sh/uv/getting-started/installation/) only when no working Vibe executable is available.
 
-```powershell
-git pull --ff-only
-.\setup.ps1
+```sh
+git clone https://github.com/jgt87/T3-ACP.git
+cd T3-ACP
+node register.mjs install
 ```
 
-To remove a provider, delete its entry in **Settings → Providers**. Once both entries are removed, you can delete the checkout. An external Vibe installation and your user profile remain in place.
+Choose `openrouter`, `vibe` or `both`. You can also supply the name directly, for example `node register.mjs install openrouter`. Windows users can run `.\setup.ps1`. Installation updates the selected entries in `~/.t3/userdata/settings.json` or the profile under `T3CODE_HOME`. Keep the checkout in place because T3 launches absolute paths.
 
-## Development checks
+![Both providers installed in a Windows test profile](docs/install.png)
 
-Run the offline tests after setup.
+### Windows standalone executable
 
-```powershell
-node --test vibe.test.mjs
-npm test --prefix openrouter
+For OpenRouter alone, download the Windows x64 ZIP from [Releases](https://github.com/jgt87/T3-ACP/releases), verify the published SHA-256, extract it, and select **Settings → Providers → Add provider → Set up manually → Run a local command**. Choose `t3-openrouter.exe`. The executable includes Node.js. This path does not install Vibe or register providers automatically.
+
+### Sign in
+
+**OpenRouter** — In the provider's Environment variables, add [OPENROUTER_API_KEY](https://openrouter.ai/keys) and mark it sensitive. The agent also accepts an inherited variable. Alternatively run `node openrouter/agent.mjs --login` or `t3-openrouter.exe --login`. Terminal sign-in validates the key and saves it in plaintext in the user profile. The environment value takes precedence.
+
+**Vibe** — Use the same Windows or Unix account as your editor. Setup probes PATH, uv and pipx locations, common directories and the previously registered command. To override discovery, set `VIBE_ACP_PATH` to an absolute executable path before installing. If needed, use T3's **Sign in** or run the matching `vibe` command. The installer leaves [Vibe configuration](https://docs.mistral.ai/vibe/code/cli/configuration) in `~/.vibe/config.toml` untouched.
+
+## Use OpenRouter
+
+Start a supervised thread in a trusted folder. Try “Read AGENTS.md, show the Git status and propose a small test change.” File lists, text reads, Git summaries and literal searches are available without prompting. Exact replacements, full writes, shell commands and MCP calls request permission through ACP. Your client can approve automatically.
+
+A label such as **Kimi K3.2 Flash · 1.05M · Paid $0.30/$1.20 per 1M** shows approximate context capacity and advertised input/output USD per million tokens. Actual charges vary. Free endpoints may throttle requests. The public catalog refreshes on the first new session after an hour and falls back to cached data offline. T3 currently ignores per-model icon metadata.
+
+Type `credits` to check key and account balances or `usage` for current session spend. The agent also accepts `/credits` and `/usage` if the client forwards slash commands. The reasoning selector offers auto, low, medium and high. Model support varies. For screenshots, select a vision model. The agent accepts PNG, JPEG, GIF and WebP.
+
+### Optional environment settings
+
+Use comma-separated values for lists. Changes apply when the agent restarts.
+
+| Variable | Effect |
+| --- | --- |
+| `OPENROUTER_MODEL` | Preferred catalog ID. Defaults favor free models. If filters select only paid models the first matching model may be paid. |
+| `OPENROUTER_VENDORS` | Model ID prefixes such as `anthropic,google`. |
+| `OPENROUTER_CAPABILITIES` | Require all listed input modalities or parameters, for example `image,reasoning`. |
+| `OPENROUTER_MAX_PRICE` | Maximum advertised USD per million for both input and output. Use `0` for zero text rates. |
+| `OPENROUTER_FALLBACKS` | Up to two alternative model IDs from the filtered catalog. These can incur charges. |
+| `OPENROUTER_PROVIDERS` | Preferred hosting providers in order. Set `OPENROUTER_STRICT_PROVIDERS=1` to restrict the list. |
+| `OPENROUTER_ZDR`, `OPENROUTER_DENY_DATA` | Set either to `1` to request zero-retention routing or deny data collection. See [OpenRouter routing](https://openrouter.ai/docs/guides/routing/provider-selection). |
+| `OPENROUTER_CACHE` | Set to `1` for an ephemeral Anthropic system prompt cache marker. [Provider eligibility](https://openrouter.ai/docs/guides/best-practices/prompt-caching) varies. |
+| `OPENROUTER_SESSION_USD` | Estimated per-session budget. The agent checks published rates and reported spend before each request and limits output where possible. Use an account-side key limit for a hard cap. |
+
+The SDK retries eligible transient errors twice. The agent limits each turn to 24 model steps, files to 1 MiB and tool output to 40,000 characters. It reads root instructions on session creation and nested instructions during file reads. Older turns are compacted into excerpts near the estimated context limit. This loses detail. Very large single turns can still exceed the context window.
+
+### Privacy and storage
+
+Only use trusted workspaces and MCP servers. The agent connects to servers passed by the ACP client over stdio, HTTP or SSE. Starting a local MCP server runs code before tool approval. Shell commands run as your account and can access files outside the workspace. Model requests may include file contents, Git state, images and tool results. Review [security guidance](SECURITY.md).
+
+Sessions can be listed and reloaded in their original workspace. Local transcripts, including tool results and images, and the optional terminal key are stored in plaintext under `%LOCALAPPDATA%/T3-ACP-private` on Windows or `~/T3-ACP-private` elsewhere. Remote routing preferences do not change local storage.
+
+## Maintain the installation
+
+```sh
+node register.mjs doctor
+node register.mjs update
+node register.mjs uninstall vibe
+node register.mjs restore 1234567890123.json
 ```
 
-The following checks use the credentials available to your shell. The first loads the OpenRouter catalog. The second requires a free model and sends a random marker from a temporary folder, approving only a matching write to `output.txt`. The last opens a session with the registered Vibe executable without sending a model prompt.
+![Example diagnostic output on Windows](docs/doctor.png)
 
-```powershell
-node openrouter/smoke.mjs
-node openrouter/smoke.mjs --live --edit
-node openrouter/smoke.mjs --vibe
-```
+Update pulls fast-forward changes and reinstalls registered providers. Omit the uninstall target to unregister both. Before a settings change the installer saves a full profile settings copy in `userdata/t3-acp-backups`. Use the printed filename to restore only the two provider entries. Keep backups private. Uninstall leaves the checkout, Vibe profile, stored sessions, credentials and backups in place.
 
-Never commit credentials, user profiles, or local settings. This is an independent community project.
+If a provider stops launching after a move, rerun setup. If discovery fails, run the diagnostic command and check the printed executable, T3 profile and required programs. For HTTP 429 responses try another model or wait for the rate limit to reset.
+
+[Development and tests](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [Report a vulnerability](SECURITY.md)
+
+Independent community project. The upstream Vibe application and bundled dependencies retain their respective licenses.

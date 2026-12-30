@@ -70,6 +70,11 @@ try {
       configId: "effort",
       value: "auto",
     });
+    const listed = await client.listSessions({
+      cwd: await (await import("node:fs/promises")).realpath(cwd),
+    });
+    if (!listed.sessions.some((row) => row.sessionId === s.sessionId))
+      throw Error("Missing saved session");
     const restored = await client.loadSession({
       sessionId: s.sessionId,
       cwd,

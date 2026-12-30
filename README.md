@@ -19,7 +19,17 @@ cd T3-ACP
 node register.mjs install
 ```
 
-Choose `openrouter`, `vibe` or `both`. You can also supply the name directly, for example `node register.mjs install openrouter`. Windows users can run `.\setup.ps1`. Installation updates the selected entries in `~/.t3/userdata/settings.json` or the profile under `T3CODE_HOME`. Keep the checkout in place because T3 launches absolute paths.
+Press **Enter** at the prompt to install **both** providers. To skip the prompt, use one of these commands from the checkout.
+
+| Install | Windows, macOS or Linux | Windows PowerShell shortcut |
+| --- | --- | --- |
+| OpenRouter only | `node register.mjs install openrouter` | `.\setup.ps1 openrouter` |
+| Mistral Vibe only | `node register.mjs install vibe` | `.\setup.ps1 vibe` |
+| Both providers (default) | `node register.mjs install both` | `.\setup.ps1 both` |
+
+Installing one provider leaves the other provider's registration unchanged. OpenRouter alone needs no Vibe installation or uv. Vibe alone needs no OpenRouter key. The standalone Windows ZIP contains only the OpenRouter agent.
+
+Installation updates the selected entries in `~/.t3/userdata/settings.json` or the profile under `T3CODE_HOME`. Keep the checkout in place because T3 launches absolute paths.
 
 ![Both providers installed in a Windows test profile](docs/install.png)
 

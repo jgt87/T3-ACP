@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- OpenRouter and OpenRouter Free now report rate limits with the model ID, HTTP status and retry guidance when available. Rate limits still apply.
+- Both modes advertise HTTP and SSE MCP support so T3 Code can pass remote servers to the agent. Server authentication is still required where applicable.
+
 ## 1.1.0
 
 - The standalone Windows x64 agent supports `--free-only` and `--version`. Existing commands without arguments keep the full catalog.

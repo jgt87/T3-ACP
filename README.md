@@ -33,6 +33,14 @@ Setup installs the locked Node dependencies and prints the Vibe executable it se
 
 To set a preferred initial model, add `OPENROUTER_MODEL` with an exact model ID from the tool-capable catalog. If the ID is unavailable, the agent falls back to a free model.
 
+### Reading the model picker
+
+`MoonshotAI · Kimi K3.2 Flash · 1.05M · Paid $0.30/$1.20 per 1M` means about 1.05 million tokens of context, with input at $0.30 and output at $1.20 per million tokens. These are advertised text rates. Routing, caching, and additional charges can affect your bill. Free models show `Free`. Missing or dynamic rates show `Variable pricing`.
+
+The agent caches public model data in `%LOCALAPPDATA%\T3-ACP\models-v1.json` across launches. The first catalog request after one hour refreshes it. There is no background polling. If OpenRouter is unreachable, the agent reuses the last successful catalog or offers the free router on a first run. Existing sessions keep their catalog until reopened.
+
+Model options include vendor names and OpenRouter-hosted brand icon URLs in ACP `_meta`. Unknown brands use the OpenRouter icon. T3 Code currently displays a single provider icon for local ACP models and ignores these per-model URLs.
+
 ## Connect Mistral Vibe
 
 If you use Vibe in VS Code, run setup under the same Windows account. Vibe normally reads [your user configuration](https://docs.mistral.ai/vibe/code/cli/configuration) from `%USERPROFILE%\.vibe\config.toml`. Project settings and environment differences can affect which configuration applies.

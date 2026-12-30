@@ -1,3 +1,4 @@
+import { makeCatalog, modelOption } from "./catalog.mjs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { realpath } from "node:fs/promises";
@@ -6,29 +7,7 @@ import { tools, execute } from "./tools.mjs";
 const baseURL = "https://openrouter.ai/api/v1";
 const apiKey = process.env.OPENROUTER_API_KEY;
 const sessions = new Map();
-let catalog,
-  expires = 0;
-async function models() {
-  if (Date.now() < expires) return catalog;
-  try {
-    const res = await fetch(baseURL + "/models?supported_parameters=tools", {
-      signal: AbortSignal.timeout(4500),
-    });
-    if (!res.ok) throw Error("Catalog unavailable");
-    const { data } = await res.json();
-    const list = data.filter(
-      (m) =>
-        m.supported_parameters?.includes("tools") &&
-        m.architecture?.output_modalities?.includes("text"),
-    );
-    if (!list.length) throw Error("No tool models");
-    catalog = list;
-    expires = Date.now() + 900000;
-  } catch {
-    catalog ??= [{ id: "openrouter/free", name: "OpenRouter Free" }];
-  }
-  return catalog;
-}
+const models = makeCatalog();
 function options(s) {
   return [
     {
@@ -37,7 +16,7 @@ function options(s) {
       category: "model",
       type: "select",
       currentValue: s.model,
-      options: s.list.map((m) => ({ value: m.id, name: m.name || m.id })),
+      options: s.list.map(modelOption),
     },
   ];
 }

@@ -55,7 +55,7 @@ Auto checks for compatible tools, image inputs and reasoning settings. It ranks 
 
 Before output begins, Auto can try up to three distinct free models on a rate limit or transient provider error. Failed candidates cool down for at least 30 seconds. Once a response starts, the model stays fixed for that turn, including tool calls. Automatic attempts can consume multiple free requests. Auto replaces the manual fallback list and never selects a paid model. Your existing routing and privacy restrictions still apply.
 
-Auto is available from the source checkout. The v1.1.1 standalone ZIP predates this feature.
+Auto is available in the source checkout and the Windows standalone executable starting with v1.2.0.
 
 A shared `OPENROUTER_API_KEY` inherited by T3 or a terminal login works for both entries. If your key is set only in the original provider's settings, add it as a sensitive variable to **OpenRouter Free** too. The installer does not copy secrets between entries.
 
@@ -90,7 +90,7 @@ In T3 Code, choose **Settings → Providers → Add provider → Set up manually
 
 ### Paid Auto profiles
 
-In the source installation, select **OpenRouter** in T3 Code, then search for **Auto**. These profiles are opt-in. The existing default and the separate OpenRouter Free picker stay unchanged.
+Select **OpenRouter** in T3 Code, then search for **Auto**. These profiles are opt-in. The existing default and the separate OpenRouter Free picker stay unchanged.
 
 | Profile | Cost weight | Weekly popularity weight | Optional `OPENROUTER_MODEL` value |
 | --- | ---: | ---: | --- |
@@ -102,7 +102,7 @@ Auto starts with up to 30 paid tool models in [descending weekly token usage](ht
 
 Popularity points decrease linearly from the first to the last eligible model. Cost points use the lowest blended price divided by each model's price, assuming 80% input and 20% output. Cheapest favors price within this shortlist. Popular ignores price when scoring, so it can select expensive models. Use `OPENROUTER_MAX_PRICE` to filter by advertised text rates.
 
-Auto chooses at the start of each turn and may try up to two other eligible models before output begins. It replaces the manual fallback list and keeps the selected model through tool calls. Type `usage` to check the last selection. The v1.1.1 standalone ZIP predates Auto profiles.
+Auto chooses at the start of each turn and may try up to two other eligible models before output begins. It replaces the manual fallback list and keeps the selected model through tool calls. Type `usage` to check the last selection. Standalone users need v1.2.0 or later.
 
 ### Manual selection
 

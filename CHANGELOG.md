@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- Added paid OpenRouter Auto profiles for Cheapest, Best Value and Popular. Popular uses weekly usage alone for scoring.
-
+- Added paid OpenRouter Auto profiles for Cheapest, Best Value and Popular. Weekly popularity carries 10%, 60% and 100% of the score respectively, with cost accounting for the remainder.
 - Added optional Auto selection to OpenRouter Free using 24-hour endpoint uptime and weekly usage, with bounded free-only failover.
+- Bundled all four opt-in profiles in the Windows x64 executable. Existing launch arguments and default model selections are unchanged.
 
 ## 1.1.1
 

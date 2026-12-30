@@ -1,0 +1,20 @@
+{
+  "name": "openrouter-acp",
+  "version": "1.0.0",
+  "description": "",
+  "main": "agent.mjs",
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^0.29.0",
+    "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

@@ -2,11 +2,12 @@
 
 [![Tests](https://github.com/jgt87/T3-ACP/actions/workflows/test.yml/badge.svg)](https://github.com/jgt87/T3-ACP/actions/workflows/test.yml) · [Releases](https://github.com/jgt87/T3-ACP/releases) · [MIT](LICENSE)
 
-Use OpenRouter or Mistral Vibe for coding threads in [T3 Code](https://github.com/pingdotgg/t3code). Both run as local [ACP](https://agentclientprotocol.com/) agents, so you can update the desktop app independently.
+Use OpenRouter, OpenRouter Free or Mistral Vibe for coding threads in [T3 Code](https://github.com/pingdotgg/t3code). All three run as local [ACP](https://agentclientprotocol.com/) agents, so you can update the desktop app independently.
 
 | Provider | How it works |
 | --- | --- |
 | OpenRouter | A standalone agent calls OpenRouter directly. Choose a tool-capable model, attach images, search a repository, review edits, run commands and use MCP tools. |
+| [OpenRouter Free](#openrouter-free) | A separate picker entry for verified free models. Uses the same agent and supports delegated tasks. |
 | Mistral Vibe | The installer registers Mistral's official Vibe ACP executable. Vibe manages its own accounts, tools and model selection. |
 
 ## Install
@@ -19,19 +20,38 @@ cd T3-ACP
 node register.mjs install
 ```
 
-Press **Enter** at the prompt to install **both** providers. To skip the prompt, use one of these commands from the checkout.
+Press **Enter** at the prompt to install **all three** providers. To skip the prompt, use one of these commands from the checkout.
 
 | Install | Windows, macOS or Linux | Windows PowerShell shortcut |
 | --- | --- | --- |
 | OpenRouter only | `node register.mjs install openrouter` | `.\setup.ps1 openrouter` |
+| OpenRouter Free only | `node register.mjs install free` | `.\setup.ps1 free` |
 | Mistral Vibe only | `node register.mjs install vibe` | `.\setup.ps1 vibe` |
-| Both providers (default) | `node register.mjs install both` | `.\setup.ps1 both` |
+| All three (default) | `node register.mjs install all` | `.\setup.ps1 all` |
+| OpenRouter + Vibe (original pair) | `node register.mjs install both` | `.\setup.ps1 both` |
 
-Installing one provider leaves the other provider's registration unchanged. OpenRouter alone needs no Vibe installation or uv. Vibe alone needs no OpenRouter key. The standalone Windows ZIP contains only the OpenRouter agent.
+Installing one provider leaves other registrations unchanged. OpenRouter alone needs no Vibe installation or uv. Vibe alone needs no OpenRouter key. The standalone Windows ZIP contains only the OpenRouter agent.
 
 Installation updates the selected entries in `~/.t3/userdata/settings.json` or the profile under `T3CODE_HOME`. Keep the checkout in place because T3 launches absolute paths.
 
-![Both providers installed in a Windows test profile](docs/install.png)
+![Original provider pair installed in a Windows test profile](docs/install.png)
+
+### OpenRouter Free
+
+Already have T3-ACP? From your checkout, run the following to add just the new entry.
+
+```sh
+git pull --ff-only
+node register.mjs install free
+```
+
+Open the model picker in T3 Code on desktop or on a phone connected to the same host. Select **OpenRouter Free** to see only tool-capable text models whose IDs end in `:free` and whose advertised rates are all zero. **OpenRouter** still shows the full catalog. Both support delegation and share the hourly public catalog cache. Their saved sessions are separate.
+
+A shared `OPENROUTER_API_KEY` inherited by T3 or a terminal login works for both entries. If your key is set only in the original provider's settings, add it as a sensitive variable to **OpenRouter Free** too. The installer does not copy secrets between entries.
+
+Paid and unpriced models are excluded, including configured fallbacks. Requests also set zero maximum rates for input, output, images and requests. If no eligible models are available, the free agent stops instead of switching to a paid model. Free endpoints may be rate-limited. This restriction applies to OpenRouter inference. External tools can still use billable services.
+
+To remove only this entry, run `node register.mjs uninstall free`. The v1.0.0 Windows executable predates free-only mode. Use the source installer above for this feature.
 
 ### Windows standalone executable
 
@@ -86,7 +106,7 @@ node register.mjs restore 1234567890123.json
 
 ![Example diagnostic output on Windows](docs/doctor.png)
 
-Update pulls fast-forward changes and reinstalls registered providers. Omit the uninstall target to unregister both. Before a settings change the installer saves a full profile settings copy in `userdata/t3-acp-backups`. Use the printed filename to restore only the two provider entries. Keep backups private. Uninstall leaves the checkout, Vibe profile, stored sessions, credentials and backups in place.
+Update pulls fast-forward changes and reinstalls registered providers. Omit the uninstall target to unregister all three. Before a settings change the installer saves a full profile settings copy in `userdata/t3-acp-backups`. Use the printed filename to restore only the T3-ACP provider entries. Keep backups private. Uninstall leaves the checkout, Vibe profile, stored sessions, credentials and backups in place.
 
 If a provider stops launching after a move, rerun setup. If discovery fails, run the diagnostic command and check the printed executable, T3 profile and required programs. For HTTP 429 responses try another model or wait for the rate limit to reset.
 

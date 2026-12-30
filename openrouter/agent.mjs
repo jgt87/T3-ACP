@@ -4,7 +4,14 @@ import { Readable, Writable } from "node:stream";
 import { realpath } from "node:fs/promises";
 import OpenAI from "openai";
 import { tools, execute } from "./tools.mjs";
-import { save, restore, listSessions, system, compact } from "./state.mjs";
+import {
+  freeOnly,
+  save,
+  restore,
+  listSessions,
+  system,
+  compact,
+} from "./state.mjs";
 import { connect, disconnect, invoke } from "./mcp.mjs";
 import {
   baseURL,
@@ -49,7 +56,7 @@ function agent(conn) {
         agentInfo: {
           name: "openrouter-acp",
           version: "1.0.0",
-          title: "OpenRouter",
+          title: freeOnly ? "OpenRouter Free" : "OpenRouter",
         },
         agentCapabilities: {
           loadSession: true,
@@ -77,6 +84,7 @@ function agent(conn) {
       const s = await restore(sessionId, await realpath(cwd));
       s.list = filtered(await models());
       if (
+        !freeOnly &&
         s.model === "openrouter/free" &&
         !process.env.OPENROUTER_VENDORS &&
         !process.env.OPENROUTER_CAPABILITIES &&
@@ -130,7 +138,8 @@ function agent(conn) {
             Number(m.pricing?.prompt) === 0 &&
             Number(m.pricing?.completion) === 0,
         )?.id ??
-        (process.env.OPENROUTER_VENDORS ||
+        (freeOnly ||
+        process.env.OPENROUTER_VENDORS ||
         process.env.OPENROUTER_CAPABILITIES ||
         process.env.OPENROUTER_MAX_PRICE
           ? list[0].id

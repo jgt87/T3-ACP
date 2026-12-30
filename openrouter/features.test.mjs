@@ -134,3 +134,46 @@ test("stdio MCP discovery, refusal and authorized invocation", async (t) => {
   assert.match(await call("no"), /denied/);
   assert.match(await call("yes"), /pong/);
 });
+
+test("free provider excludes ambiguous prices and prevents paid fallback or restored selection", () => {
+  const valid = {
+    id: "test/a:free",
+    pricing: { prompt: "0", completion: "0.0" },
+  };
+  const paid = { id: "test/a", pricing: { prompt: "1", completion: "1" } };
+  const list = [
+    valid,
+    paid,
+    { ...valid, id: "test/unknown" },
+    { ...valid, pricing: { prompt: "0" } },
+    { ...valid, pricing: { ...valid.pricing, request: "0.01" } },
+    { id: "openrouter/free" },
+  ];
+  const free = filtered(list, {}, true);
+  assert.deepEqual(free, [valid]);
+  assert.throws(() => filtered([paid], {}, true), /No OpenRouter/);
+  const body = requestFor(
+    { list: free, model: valid.id },
+    [],
+    [],
+    { OPENROUTER_FALLBACKS: paid.id },
+    true,
+  );
+  assert.equal(body.models, undefined);
+  assert.equal(body.provider.max_price.prompt, 0);
+  assert.throws(
+    () => requestFor({ list, model: paid.id }, [], [], {}, true),
+    /verified free/,
+  );
+  assert.throws(
+    () =>
+      requestFor(
+        { list, model: valid.id },
+        [],
+        [],
+        { OPENROUTER_FALLBACKS: paid.id },
+        true,
+      ),
+    /verified free/,
+  );
+});

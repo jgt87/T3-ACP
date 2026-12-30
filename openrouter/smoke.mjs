@@ -15,11 +15,15 @@ const cwd = await mkdtemp(path.join(os.tmpdir(), "acp-test-"));
 const edit = process.argv.includes("--edit");
 const marker = crypto.randomUUID();
 if (edit) await writeFile(path.join(cwd, "input.txt"), marker);
+const free = process.argv.includes("--free-only");
 const proc = spawn(
   executable,
-  vibe || process.env.ACP_BINARY
-    ? []
-    : [fileURLToPath(new URL("agent.mjs", import.meta.url))],
+  [
+    ...(vibe || process.env.ACP_BINARY
+      ? []
+      : [fileURLToPath(new URL("agent.mjs", import.meta.url))]),
+    ...(free ? ["--free-only"] : []),
+  ],
   { cwd, windowsHide: true, stdio: ["pipe", "pipe", "inherit"] },
 );
 const timer = setTimeout(() => proc.kill(), 90000);
@@ -59,6 +63,8 @@ try {
   );
   if (!vibe) {
     if (!model?.options.length) throw Error("Missing catalog");
+    if (free && model.options.some((m) => !m.value.endsWith(":free")))
+      throw Error("Nonfree option leaked");
     const value = process.env.SMOKE_MODEL ?? model.currentValue;
     await client.setSessionConfigOption({
       sessionId: s.sessionId,

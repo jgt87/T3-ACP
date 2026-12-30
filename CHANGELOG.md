@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added OpenRouter Free as a separate source installation with isolated session history, zero-price filtering and request-time checks. The installer defaults to all three entries. The original `both` option still selects OpenRouter and Mistral Vibe.
+
 ## 1.0.0
 
 - Added OpenRouter coding threads with hourly catalog discovery, context and pricing labels, images, reasoning controls, MCP tools, usage checks and optional routing preferences.

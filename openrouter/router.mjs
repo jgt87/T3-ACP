@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
-import { home } from "./state.mjs";
+import { home, freeOnly } from "./state.mjs";
 export const baseURL = "https://openrouter.ai/api/v1";
 const keyFile = path.join(home, "openrouter.key");
 export async function key() {
@@ -67,12 +67,23 @@ const split = (v) =>
     ?.split(",")
     .map((x) => x.trim())
     .filter(Boolean) ?? [];
-export function filtered(list, env = process.env) {
+function isFree(m) {
+  const zero = (v) =>
+    v === 0 || (typeof v === "string" && /^0(?:[.]0+)?$/.test(v));
+  return Boolean(
+    m?.id.endsWith(":free") &&
+    zero(m.pricing?.prompt) &&
+    zero(m.pricing?.completion) &&
+    Object.values(m.pricing).every(zero),
+  );
+}
+export function filtered(list, env = process.env, onlyFree = freeOnly) {
   const vendors = split(env.OPENROUTER_VENDORS);
   const required = split(env.OPENROUTER_CAPABILITIES);
   const price = env.OPENROUTER_MAX_PRICE;
   const result = list.filter(
     (m) =>
+      (!onlyFree || isFree(m)) &&
       (!vendors.length || vendors.includes(m.id.split("/")[0])) &&
       required.every((k) => m.capabilities?.includes(k)) &&
       (!price ||
@@ -103,7 +114,13 @@ export function content(prompt) {
     ? parts
     : parts.map((p) => p.text).join("\n");
 }
-export function requestFor(s, messages, tools, env = process.env) {
+export function requestFor(
+  s,
+  messages,
+  tools,
+  env = process.env,
+  onlyFree = freeOnly,
+) {
   const provider = { require_parameters: true };
   if (env.OPENROUTER_ZDR === "1") provider.zdr = true;
   if (env.OPENROUTER_DENY_DATA === "1") provider.data_collection = "deny";
@@ -121,6 +138,11 @@ export function requestFor(s, messages, tools, env = process.env) {
       (id) => id !== s.model && s.list.some((m) => m.id === id),
     ),
   ].slice(0, 3);
+  if (onlyFree) {
+    if (!models.every((id) => isFree(s.list.find((m) => m.id === id))))
+      throw Error("OpenRouter Free requires verified free models");
+    provider.max_price = { prompt: 0, completion: 0, request: 0, image: 0 };
+  }
   const body = {
     model: s.model,
     messages,

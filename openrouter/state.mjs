@@ -6,7 +6,8 @@ export const home = path.join(
   process.env.LOCALAPPDATA || os.homedir(),
   "T3-ACP-private",
 );
-const folder = path.join(home, "sessions");
+export const freeOnly = process.argv.includes("--free-only");
+const folder = path.join(home, freeOnly ? "sessions-free" : "sessions");
 function filename(id) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error("Invalid session id");
   return path.join(folder, id + ".json");

@@ -27,6 +27,17 @@ test("registration, removal and targeted recovery preserve unrelated settings", 
     "acpRegistry",
   );
   assert.ok(original.providerInstances.codex);
+  run("register", "free");
+  const added = await read();
+  const free = added.providerInstances.acpRegistry_openrouter_free;
+  assert.equal(free.displayName, "OpenRouter Free");
+  assert.equal(free.config.commandArgs.at(-1), "--free-only");
+  assert.deepEqual(
+    added.providerInstances.acpRegistry_openrouter,
+    original.providerInstances.acpRegistry_openrouter,
+  );
+  run("uninstall", "free");
+  assert.deepEqual(await read(), original);
   assert.equal(run("register", "openrouter").includes("backup"), false);
   const fileName = run("uninstall", "openrouter").match(/\d+\.json/)[0];
   const removed = await read();

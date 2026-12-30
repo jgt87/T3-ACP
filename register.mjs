@@ -13,7 +13,11 @@ import {
 } from "./vibe.mjs";
 const root = import.meta.dirname;
 const [action = "register", choice] = process.argv.slice(2);
-const ids = { openrouter: "acpRegistry_openrouter", vibe: vibeId };
+const ids = {
+  openrouter: "acpRegistry_openrouter",
+  free: "acpRegistry_openrouter_free",
+  vibe: vibeId,
+};
 const agent = path.join(root, "openrouter", "agent.mjs");
 const exists = fs.existsSync(settings);
 const original = exists ? fs.readFileSync(settings, "utf8") : "{}";
@@ -90,7 +94,9 @@ async function main() {
           : p.driver !== "acpRegistry" || p.config?.source !== "local"
             ? "unexpected provider type"
             : fs.existsSync(p.config.commandPath) &&
-                (p.config.commandArgs ?? []).every((f) => fs.existsSync(f))
+                (p.config.commandArgs ?? []).every(
+                  (f) => f === "--free-only" || fs.existsSync(f),
+                )
               ? "registered"
               : "missing executable or script",
       );
@@ -123,30 +129,35 @@ async function main() {
       input: process.stdin,
       output: process.stdout,
     });
-    selected = (await rl.question("Providers [both/openrouter/vibe]: ")).trim();
+    selected = (
+      await rl.question("Providers [all/openrouter/free/vibe/both]: ")
+    ).trim();
     rl.close();
   }
   const names =
-    selected && selected !== "both"
-      ? [selected]
-      : Object.keys(ids).filter(
-          (k) => action !== "update" || providers[ids[k]],
-        );
+    selected === "both"
+      ? ["openrouter", "vibe"]
+      : selected && selected !== "all"
+        ? selected.split(",")
+        : Object.keys(ids).filter(
+            (k) => action !== "update" || providers[ids[k]],
+          );
   if (!names.length || names.some((n) => !Object.hasOwn(ids, n)))
-    throw Error("Choose openrouter, vibe or both");
+    throw Error("Choose openrouter, free, vibe, both or all");
   if (action === "update") {
     run("git", ["pull", "--ff-only"]);
-    run(process.execPath, [
-      "register.mjs",
-      "install",
-      names.length === 2 ? "both" : names[0],
-    ]);
+    run(process.execPath, ["register.mjs", "install", names.join(",")]);
     return;
   }
   for (const name of names) {
     const id = ids[name],
       existing = providers[id];
-    const displayName = name === "vibe" ? "Mistral Vibe" : "OpenRouter";
+    const displayName =
+      name === "vibe"
+        ? "Mistral Vibe"
+        : name === "free"
+          ? "OpenRouter Free"
+          : "OpenRouter";
     if (
       existing &&
       (existing.driver !== "acpRegistry" ||
@@ -172,7 +183,9 @@ async function main() {
         commandPath,
       );
     } else {
-      if (action === "install") npm();
+      if (name === "free") commandArgs.push("--free-only");
+      if (action === "install" && name === names.find((n) => n !== "vibe"))
+        npm();
       fs.accessSync(agent);
       if (version("rg") === "unavailable")
         console.warn("Install ripgrep to enable search");

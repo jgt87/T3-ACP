@@ -1,4 +1,4 @@
-param([ValidateSet("openrouter","vibe","both")][string]$Provider)
+param([ValidateSet("openrouter","vibe","both","free","all")][string]$Provider)
 $ErrorActionPreference = 'Stop'
 if (!(Get-Command node -ErrorAction SilentlyContinue)) { throw "Install Node.js 22.16+ and npm first" }
 $entry = Join-Path $PSScriptRoot 'register.mjs'

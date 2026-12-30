@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added paid OpenRouter Auto profiles for Cheapest, Best Value and Popular. Popular uses weekly usage alone for scoring.
+
 - Added optional Auto selection to OpenRouter Free using 24-hour endpoint uptime and weekly usage, with bounded free-only failover.
 
 ## 1.1.1

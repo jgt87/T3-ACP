@@ -1,4 +1,4 @@
-import { AUTO, autoOption, rank, route } from "./auto.mjs";
+import { profilesFor, rank, route } from "./auto.mjs";
 import { promptError } from "./errors.mjs";
 import manifest from "./package.json" with { type: "json" };
 import { makeCatalog, modelOption } from "./catalog.mjs";
@@ -28,6 +28,9 @@ import {
 let apiKey;
 const sessions = new Map();
 const models = makeCatalog();
+function isAuto(list, id) {
+  return profilesFor(list, freeOnly).some((p) => p.value === id);
+}
 function options(s) {
   return [
     {
@@ -36,7 +39,12 @@ function options(s) {
       category: "model",
       type: "select",
       currentValue: s.model,
-      options: [...(freeOnly ? [autoOption] : []), ...s.list.map(modelOption)],
+      options: [
+        ...profilesFor(s.list, freeOnly).map(
+          ({ value, name, description }) => ({ value, name, description }),
+        ),
+        ...s.list.map(modelOption),
+      ],
     },
     {
       id: "effort",
@@ -96,10 +104,7 @@ function agent(conn) {
         !s.list.some((m) => m.id === s.model)
       )
         s.list = [...s.list, { id: s.model }];
-      if (
-        !(freeOnly && s.model === AUTO) &&
-        !s.list.some((m) => m.id === s.model)
-      )
+      if (!isAuto(s.list, s.model) && !s.list.some((m) => m.id === s.model))
         throw Error("Saved model unavailable or filtered out");
       if (sessions.get(s.id)?.controller) throw Error("Busy session");
       if (sessions.has(s.id)) await disconnect(sessions.get(s.id));
@@ -133,31 +138,30 @@ function agent(conn) {
           "Set OPENROUTER_API_KEY or run --login",
         );
       const list = filtered(await models());
-      const model =
-        freeOnly && process.env.OPENROUTER_MODEL === AUTO
-          ? AUTO
-          : ([
-              process.env.OPENROUTER_MODEL,
-              "nvidia/nemotron-3.5-lightning:free",
-              "google/gemma-4-31b-it:free",
-            ].find((id) => list.some((m) => m.id === id)) ??
-            list.find((m) => m.id.endsWith(":free"))?.id ??
-            list.find(
-              (m) =>
-                Number(m.pricing?.prompt) === 0 &&
-                Number(m.pricing?.completion) === 0,
-            )?.id ??
-            (freeOnly ||
-            process.env.OPENROUTER_VENDORS ||
-            process.env.OPENROUTER_CAPABILITIES ||
-            process.env.OPENROUTER_MAX_PRICE
-              ? list[0].id
-              : "openrouter/free"));
+      const model = isAuto(list, process.env.OPENROUTER_MODEL)
+        ? process.env.OPENROUTER_MODEL
+        : ([
+            process.env.OPENROUTER_MODEL,
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+          ].find((id) => list.some((m) => m.id === id)) ??
+          list.find((m) => m.id.endsWith(":free"))?.id ??
+          list.find(
+            (m) =>
+              Number(m.pricing?.prompt) === 0 &&
+              Number(m.pricing?.completion) === 0,
+          )?.id ??
+          (freeOnly ||
+          process.env.OPENROUTER_VENDORS ||
+          process.env.OPENROUTER_CAPABILITIES ||
+          process.env.OPENROUTER_MAX_PRICE
+            ? list[0].id
+            : "openrouter/free"));
       const s = {
         id: crypto.randomUUID(),
         cwd: await realpath(cwd),
         list:
-          model === AUTO || list.some((m) => m.id === model)
+          isAuto(list, model) || list.some((m) => m.id === model)
             ? list
             : [...list, { id: model }],
         model,
@@ -185,9 +189,10 @@ function agent(conn) {
         !s ||
         s.controller ||
         configId !== "model" ||
-        (!(freeOnly && value === AUTO) && !s.list.some((m) => m.id === value))
+        (!isAuto(s.list, value) && !s.list.some((m) => m.id === value))
       )
         throw Error("Unavailable model or busy session");
+      if (s.model !== value) delete s.lastModel;
       s.model = value;
       await save(s);
       return { configOptions: options(s) };
@@ -209,7 +214,7 @@ function agent(conn) {
             ? await credits(apiKey)
             : "Session spend: $" +
                 s.cost.toFixed(6) +
-                (s.model === AUTO && s.lastModel
+                (isAuto(s.list, s.model) && s.lastModel
                   ? "\nLast Auto model: " + s.lastModel
                   : ""),
         );
@@ -220,17 +225,24 @@ function agent(conn) {
       const client = new OpenAI({
         apiKey,
         baseURL,
-        maxRetries: s.model === AUTO ? 0 : 2,
+        maxRetries: isAuto(s.list, s.model) ? 0 : 2,
         timeout: 120000,
       });
       const messages = structuredClone(s.messages);
       messages.push({ role: "user", content: user });
       const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
-      const automatic = freeOnly && s.model === AUTO;
+      const automatic = isAuto(s.list, s.model);
       let active = s.model;
       try {
         const ranked = automatic
-          ? await rank(filtered(await models()), messages, s.effort, signal)
+          ? await rank(
+              filtered(await models()),
+              messages,
+              s.effort,
+              signal,
+              undefined,
+              s.model,
+            )
           : [];
         let chosen;
         for (let step = 0; step < 24; step++) {
@@ -253,7 +265,7 @@ function agent(conn) {
                     messages,
                     available,
                     { ...process.env, OPENROUTER_FALLBACKS: "" },
-                    true,
+                    freeOnly,
                   );
                   return client.chat.completions.create(body, { signal });
                 },

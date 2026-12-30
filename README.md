@@ -88,6 +88,24 @@ In T3 Code, choose **Settings → Providers → Add provider → Set up manually
 
 ## Use OpenRouter
 
+### Paid Auto profiles
+
+In the source installation, select **OpenRouter** in T3 Code, then search for **Auto**. These profiles are opt-in. The existing default and the separate OpenRouter Free picker stay unchanged.
+
+| Profile | Cost weight | Weekly popularity weight | Optional `OPENROUTER_MODEL` value |
+| --- | ---: | ---: | --- |
+| Auto · Cheapest · Paid | 90% | 10% | `t3-auto:cheapest` |
+| Auto · Best Value · Paid | 60% | 40% | `t3-auto:value` |
+| Auto · Popular · Paid | 0% | 100% | `t3-auto:popular` |
+
+Auto starts with up to 30 paid tool models in [descending weekly token usage](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties), after vendor, price, capability and cooldown filters. It skips variant IDs containing a colon, missing or nonpositive text prices, and models with request fees. At least one active tool endpoint must report 95% or better uptime over the last day.
+
+Popularity points decrease linearly from the first to the last eligible model. Cost points use the lowest blended price divided by each model's price, assuming 80% input and 20% output. Cheapest favors price within this shortlist. Popular ignores price when scoring, so it can select expensive models. Use `OPENROUTER_MAX_PRICE` to filter by advertised text rates.
+
+Auto chooses at the start of each turn and may try up to two other eligible models before output begins. It replaces the manual fallback list and keeps the selected model through tool calls. Type `usage` to check the last selection. The v1.1.1 standalone ZIP predates Auto profiles.
+
+### Manual selection
+
 Start a supervised thread in a trusted folder. Try “Read AGENTS.md, show the Git status and propose a small test change.” File lists, text reads, Git summaries and literal searches are available without prompting. Exact replacements, full writes, shell commands and MCP calls request permission through ACP. Your client can approve automatically.
 
 A label such as **Kimi K3.2 Flash · 1.05M · Paid $0.30/$1.20 per 1M** shows approximate context capacity and advertised input/output USD per million tokens. Actual charges vary. Free endpoints may throttle requests. The public catalog refreshes on the first new session after an hour and falls back to cached data offline. T3 currently ignores per-model icon metadata.

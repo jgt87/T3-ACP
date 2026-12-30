@@ -83,6 +83,12 @@ try {
     if (!model?.options.length) throw Error("Missing catalog");
     if (model.options.some((m) => m.value === "t3-auto:free") !== free)
       throw Error("Unexpected Auto mode availability");
+    const paid = model.options.filter((m) =>
+      ["t3-auto:popular", "t3-auto:cheapest", "t3-auto:value"].includes(
+        m.value,
+      ),
+    );
+    if (free && paid.length) throw Error("Paid profiles exposed in free mode");
     if (free && model.options.some((m) => !m.value.endsWith(":free")))
       throw Error("Nonfree option leaked");
     const value = process.env.SMOKE_MODEL ?? model.currentValue;

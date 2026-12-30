@@ -335,3 +335,56 @@ test("Auto skips rate-limited candidates and never retries a partially streamed 
   );
   assert.equal(count, 3);
 });
+
+import { paidProfiles, profilesFor } from "./auto.mjs";
+test("paid Auto profiles preserve popularity order, apply blended rates and stay out of free mode", async () => {
+  const paid = (id, price) => ({
+    id,
+    pricing: { prompt: price, completion: price },
+  });
+  const expensive = paid("vendor/first", 100),
+    balanced = paid("vendor/second", 1.3),
+    cheap = paid("vendor/last", 1);
+  const list = [
+    paid("vendor/offline", 0.001),
+    autoModel("free"),
+    paid("vendor/unknown", 0.001),
+    paid("vendor/batch:batch", 0.01),
+    expensive,
+    balanced,
+    cheap,
+  ];
+  const health = async (id) =>
+    id === "vendor/offline"
+      ? 94
+      : id === "vendor/unknown"
+        ? null
+        : id === expensive.id
+          ? 95
+          : 100;
+  const picks = async (id) =>
+    rank(list, [], "auto", undefined, health, "t3-auto:" + id);
+  assert.deepEqual(await picks("popular"), [expensive, balanced, cheap]);
+  assert.equal((await picks("cheapest"))[0], cheap);
+  assert.equal((await picks("value"))[0], balanced);
+  assert.deepEqual(
+    paidProfiles.map((p) => p.cost),
+    [90, 60, 0],
+  );
+  assert.equal(profilesFor(list, true).length, 1);
+  assert.equal(profilesFor(list, false).length, 3);
+  assert.equal(profilesFor([autoModel("x")], false).length, 0);
+  const pool = Array.from({ length: 31 }, (_, i) =>
+    paid("vendor/" + i, 31 - i),
+  );
+  const result = await rank(
+    pool,
+    [],
+    "auto",
+    undefined,
+    async () => 100,
+    "t3-auto:cheapest",
+  );
+  assert.equal(result.length, 30);
+  assert.ok(!result.includes(pool[30]));
+});

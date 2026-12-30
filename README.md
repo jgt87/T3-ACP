@@ -95,7 +95,7 @@ In the source installation, select **OpenRouter** in T3 Code, then search for **
 | Profile | Cost weight | Weekly popularity weight | Optional `OPENROUTER_MODEL` value |
 | --- | ---: | ---: | --- |
 | Auto · Cheapest · Paid | 90% | 10% | `t3-auto:cheapest` |
-| Auto · Best Value · Paid | 60% | 40% | `t3-auto:value` |
+| Auto · Best Value · Paid | 40% | 60% | `t3-auto:value` |
 | Auto · Popular · Paid | 0% | 100% | `t3-auto:popular` |
 
 Auto starts with up to 30 paid tool models in [descending weekly token usage](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties), after vendor, price, capability and cooldown filters. It skips variant IDs containing a colon, missing or nonpositive text prices, and models with request fees. At least one active tool endpoint must report 95% or better uptime over the last day.

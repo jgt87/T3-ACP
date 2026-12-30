@@ -10,7 +10,7 @@ export const autoOption = {
 };
 export const paidProfiles = [
   { value: "t3-auto:cheapest", name: "Auto · Cheapest · Paid", cost: 90 },
-  { value: "t3-auto:value", name: "Auto · Best Value · Paid", cost: 60 },
+  { value: "t3-auto:value", name: "Auto · Best Value · Paid", cost: 40 },
   { value: "t3-auto:popular", name: "Auto · Popular · Paid", cost: 0 },
 ].map((p) => ({
   ...p,

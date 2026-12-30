@@ -369,7 +369,7 @@ test("paid Auto profiles preserve popularity order, apply blended rates and stay
   assert.equal((await picks("value"))[0], balanced);
   assert.deepEqual(
     paidProfiles.map((p) => p.cost),
-    [90, 60, 0],
+    [90, 40, 0],
   );
   assert.equal(profilesFor(list, true).length, 1);
   assert.equal(profilesFor(list, false).length, 3);
